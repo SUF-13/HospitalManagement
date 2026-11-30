@@ -2,7 +2,9 @@
 
 Run from the project folder: python init_db.py
 It asks for the MySQL root password (or reads MYSQL_ADMIN_PASSWORD).
+Use --no-samples before restoring a backup, so sample patients do not take the old IDs.
 """
+import argparse
 import getpass
 import os
 import sys
@@ -38,6 +40,9 @@ APP_GRANTS = {
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Set up the database.")
+    parser.add_argument("--no-samples", action="store_true", help="do not add sample patients")
+    options = parser.parse_args()
     app = st.secrets["mysql"]
     database = app["database"]
     if app["user"] == "root" or not app["password"]:
@@ -79,7 +84,7 @@ def main():
         )
 
     # only into an empty table; reading it also fails loudly if the key does not match the data
-    if not get_patients(SYSTEM_USER):
+    if not options.no_samples and not get_patients(SYSTEM_USER):
         for patient in SAMPLE_PATIENTS:
             add_patient(SYSTEM_USER, *patient)
 

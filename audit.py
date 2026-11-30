@@ -26,13 +26,17 @@ def log_view(user: dict, what: str):
         st.session_state["last_view"] = what
 
 
-def get_logs() -> list[dict]:
-    """Newest first. Callers must check the user's role before showing them."""
-    # shortcut: latest 1000 rows only, add date filters or paging when the log outgrows that
+def get_logs(limit: int | None = 1000) -> list[dict]:
+    """Newest first, all rows if limit is None. Callers must check the user's role."""
+    # shortcut: the page shows the latest 1000 rows, add date filters or paging when that is too few
+    query = (
+        "SELECT l.log_id, l.timestamp, u.username, l.role, l.action, l.details "
+        "FROM logs l LEFT JOIN users u USING (user_id) ORDER BY l.log_id DESC"
+    )
     with get_connection() as conn:
         cursor = conn.cursor(dictionary=True)
-        cursor.execute(
-            "SELECT l.log_id, l.timestamp, u.username, l.role, l.action, l.details "
-            "FROM logs l LEFT JOIN users u USING (user_id) ORDER BY l.log_id DESC LIMIT 1000"
-        )
+        if limit is None:
+            cursor.execute(query)
+        else:
+            cursor.execute(query + " LIMIT %s", (limit,))
         return cursor.fetchall()

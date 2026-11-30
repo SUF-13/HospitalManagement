@@ -12,7 +12,9 @@ with st.form("login"):
     password = st.text_input("Password", type="password", max_chars=128)
     submitted = st.form_submit_button("Log in")
 
-if submitted:
+if submitted and not (username.strip() and password):
+    st.warning("Enter your username and password.")
+elif submitted:
     try:
         success = login(username, password)
     except mysql.connector.Error:

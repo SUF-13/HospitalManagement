@@ -2,17 +2,11 @@
 import re
 
 from audit import log_action
-from auth import allowed
+from auth import authorize
 from db import get_connection
 from security import decrypt, encrypt, mask_contact, mask_diagnosis, mask_name
 
 ENCRYPTED_FIELDS = ("name", "contact", "diagnosis")
-
-
-def _authorize(user: dict, permission: str):
-    # checked here too, so a mistake in a page cannot bypass the roles
-    if not allowed(user, permission):
-        raise PermissionError(f"This user may not perform '{permission}'")
 
 
 def validate(field: str, value: str):
@@ -28,7 +22,7 @@ def validate(field: str, value: str):
 
 
 def add_patient(user: dict, name: str, contact: str, diagnosis: str) -> int:
-    _authorize(user, "edit_patients")
+    authorize(user, "edit_patients")
     values = [value.strip() for value in (name, contact, diagnosis)]
     # checked here because an encrypted blank would still satisfy NOT NULL
     if not all(values):
@@ -50,7 +44,7 @@ def update_patient(
     user: dict, patient_id: int, name: str = "", contact: str = "", diagnosis: str = ""
 ) -> bool:
     """Change only the non-blank fields. Return False if there is no such patient."""
-    _authorize(user, "edit_patients")
+    authorize(user, "edit_patients")
     changes = {
         field: value.strip()
         for field, value in zip(ENCRYPTED_FIELDS, (name, contact, diagnosis))
@@ -80,7 +74,8 @@ def update_patient(
 
 def get_patients(user: dict) -> list[dict]:
     """Return DECRYPTED rows. Pages log the view with audit.log_view."""
-    _authorize(user, "view_raw")
+    authorize(user, "view_raw")
+    # shortcut: loads every patient at once, add paging when the table gets large
     with get_connection() as conn:
         cursor = conn.cursor(dictionary=True)
         cursor.execute("SELECT * FROM patients ORDER BY patient_id")
@@ -93,7 +88,7 @@ def get_patients(user: dict) -> list[dict]:
 
 def anonymize_patients(user: dict) -> int:
     """Recompute the masked columns of every patient, all or nothing. Return the patient count."""
-    _authorize(user, "anonymize")
+    authorize(user, "anonymize")
     with get_connection() as conn:
         cursor = conn.cursor()
         # FOR UPDATE: no row can change between reading it and saving its masks
