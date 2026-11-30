@@ -37,8 +37,7 @@ Patient name, contact and diagnosis are encrypted with Fernet before they are wr
 All patient reads and writes go through `patient_data.py`. Encrypted columns cannot be searched
 or sorted in SQL.
 
-The **Anonymize Data** button on the Patients page fills the masked columns, and the page shows only
-those:
+The **Anonymize Data** button on the Patients page fills the masked columns:
 
 | Data | Masked form |
 |---|---|
@@ -48,6 +47,23 @@ those:
 
 Masked data is pseudonymised, not anonymous, so it is still personal data under GDPR.
 After pulling schema changes, run `python init_db.py` again.
+
+## Roles
+
+Users must log in. What they see depends on their role (`PERMISSIONS` in `auth.py`):
+
+| Capability | Admin | Doctor | Receptionist |
+|---|:-:|:-:|:-:|
+| View raw patient data | yes | no | no |
+| View anonymized data | yes | yes | no |
+| Anonymize Data | yes | no | no |
+| Add / edit patients | yes | no | yes |
+| Integrity Audit Log page | yes | no | no |
+
+Editing is done by patient ID without showing the stored values, and clears that record's masks until
+an admin anonymizes again. Refreshing the browser logs you out.
+
+Check logins and role restrictions (read-only) with `python test_rbac.py`.
 
 ## Layout
 
@@ -68,13 +84,13 @@ After pulling schema changes, run `python init_db.py` again.
 - Confidentiality
   - [x] Encrypt personal data
   - [x] Mask names, contacts, diagnoses
-  - [ ] Role-based access (admin, doctor, receptionist)
-  - [ ] Login page
+  - [x] Role-based access (admin, doctor, receptionist)
+  - [x] Login page
 - Integrity
   - [ ] Activity logs
   - [ ] Prevent unauthorized changes
   - [ ] Integrity Audit Log (admin only)
 - Availability
-  - [ ] Error handling for failed logins and database errors (only the startup connection check exists)
+  - [ ] Error handling for failed logins and database errors (startup, login and patient page errors are handled; not yet complete)
   - [ ] CSV backup/export
   - [ ] Uptime / last sync footer
