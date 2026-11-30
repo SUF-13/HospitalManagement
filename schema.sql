@@ -29,3 +29,10 @@ CREATE TABLE IF NOT EXISTS logs (
     details    TEXT,
     FOREIGN KEY (user_id) REFERENCES users (user_id)
 );
+
+-- the audit log is append-only
+CREATE TRIGGER IF NOT EXISTS logs_no_update BEFORE UPDATE ON logs
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Audit log entries cannot be changed';
+
+CREATE TRIGGER IF NOT EXISTS logs_no_delete BEFORE DELETE ON logs
+FOR EACH ROW SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Audit log entries cannot be deleted';

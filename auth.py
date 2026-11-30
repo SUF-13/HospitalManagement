@@ -1,6 +1,10 @@
 """Authentication and role-based access control."""
+import logging
+
+import mysql.connector
 import streamlit as st
 
+from audit import log_action, record
 from db import get_connection
 from security import hash_password, verify_password
 
@@ -8,7 +12,10 @@ PERMISSIONS = {
     "admin": {"view_raw", "view_masked", "anonymize", "edit_patients", "view_audit_log"},
     "doctor": {"view_masked"},
     "receptionist": {"edit_patients"},
+    # used by init_db.py to add sample data, not a role anyone can log in with
+    "system": {"view_raw", "edit_patients"},
 }
+SYSTEM_USER = {"user_id": None, "role": "system"}
 
 # checked when the username is unknown, so both kinds of failure take the same time
 _DUMMY_HASH = hash_password("dummy")
@@ -24,24 +31,38 @@ def login(username: str, password: str) -> bool:
             (username.strip(),),
         )
         user = cursor.fetchone()
-    stored = user.pop("password") if user else _DUMMY_HASH
-    if not verify_password(password, stored) or user is None:
-        return False
-    st.session_state["user"] = user
-    return True
+        stored = user.pop("password") if user else _DUMMY_HASH
+        success = verify_password(password, stored) and user is not None
+        if success:
+            log_action(cursor, user, "login")
+        else:
+            # the typed username is not stored: it is sometimes a password typed in the wrong box
+            log_action(cursor, user, "login_failed", "wrong password" if user else "unknown username")
+    # only reached if the log row was committed
+    if success:
+        st.session_state["user"] = user
+    return success
 
 
 def logout():
-    st.session_state.clear()
+    try:
+        record(current_user(), "logout")
+    except mysql.connector.Error:
+        logging.exception("Could not log the logout")
+    finally:
+        st.session_state.clear()  # signing out must work even if the database is down
 
 
 def current_user() -> dict | None:
     return st.session_state.get("user")
 
 
-def can(permission: str) -> bool:
-    user = current_user()
+def allowed(user: dict | None, permission: str) -> bool:
     return user is not None and permission in PERMISSIONS.get(user["role"], ())
+
+
+def can(permission: str) -> bool:
+    return allowed(current_user(), permission)
 
 
 def require(*permissions: str):

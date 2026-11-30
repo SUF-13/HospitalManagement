@@ -3,7 +3,8 @@ import logging
 import mysql.connector
 import streamlit as st
 
-from auth import can, require
+from audit import log_view
+from auth import can, current_user, require
 from patient_data import (
     add_patient,
     anonymize_patients,
@@ -21,7 +22,7 @@ def add_form():
         submitted = st.form_submit_button("Add patient")
     if submitted:
         try:
-            patient_id = add_patient(name, contact, diagnosis)
+            patient_id = add_patient(current_user(), name, contact, diagnosis)
         except ValueError as error:
             st.error(str(error))
         else:
@@ -42,7 +43,7 @@ def edit_form():
             st.error("Enter a patient ID.")
             return
         try:
-            found = update_patient(patient_id, name, contact, diagnosis)
+            found = update_patient(current_user(), patient_id, name, contact, diagnosis)
         except ValueError as error:
             st.error(str(error))
         else:
@@ -56,6 +57,10 @@ require("view_masked", "edit_patients")
 st.title("Patients")
 
 try:
+    # logged before anything is shown: if logging fails, no data is displayed
+    seen = [kind for permission, kind in (("view_raw", "raw"), ("view_masked", "anonymized")) if can(permission)]
+    log_view(current_user(), f"Patients page ({' and '.join(seen) or 'no'} patient data)")
+
     # forms and button come before the tables so the tables show their result
     if can("edit_patients"):
         forms_only = not can("view_masked")
@@ -65,12 +70,12 @@ try:
             edit_form()
 
     if can("anonymize") and st.button("Anonymize Data"):
-        st.success(f"Anonymized {anonymize_patients()} patient record(s).")
+        st.success(f"Anonymized {anonymize_patients(current_user())} patient record(s).")
 
     if can("view_raw"):
         st.subheader("Raw data")
         st.dataframe(
-            get_patients(),
+            get_patients(current_user()),
             hide_index=True,
             column_order=["patient_id", "name", "contact", "diagnosis", "date_added"],
             column_config={

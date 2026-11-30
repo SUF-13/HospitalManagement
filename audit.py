@@ -1,6 +1,38 @@
-"""Activity logging (to be implemented)."""
+"""Activity logging. The logs table is append-only (grants in init_db.py, triggers in schema.sql)."""
+import streamlit as st
+
+from db import get_connection
 
 
-def log_action(user_id: int | None, role: str | None, action: str, details: str = ""):
-    """Insert one row into the logs table."""
-    raise NotImplementedError
+def log_action(cursor, user: dict | None, action: str, details: str = ""):
+    """Add a log row in the caller's transaction, so a change and its log commit together."""
+    user = user or {}  # nobody is known for a login with an unknown username
+    cursor.execute(
+        "INSERT INTO logs (user_id, role, action, details) VALUES (%s, %s, %s, %s)",
+        (user.get("user_id"), user.get("role"), action, details),
+    )
+
+
+def record(user: dict | None, action: str, details: str = ""):
+    """Log something that is not part of another database change."""
+    with get_connection() as conn:
+        log_action(conn.cursor(), user, action, details)
+
+
+def log_view(user: dict, what: str):
+    """Log a view once per page visit, not on every Streamlit rerun."""
+    if st.session_state.get("last_view") != what:
+        record(user, "view", what)
+        st.session_state["last_view"] = what
+
+
+def get_logs() -> list[dict]:
+    """Newest first. Callers must check the user's role before showing them."""
+    # shortcut: latest 1000 rows only, add date filters or paging when the log outgrows that
+    with get_connection() as conn:
+        cursor = conn.cursor(dictionary=True)
+        cursor.execute(
+            "SELECT l.log_id, l.timestamp, u.username, l.role, l.action, l.details "
+            "FROM logs l LEFT JOIN users u USING (user_id) ORDER BY l.log_id DESC LIMIT 1000"
+        )
+        return cursor.fetchall()

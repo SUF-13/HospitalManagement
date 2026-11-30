@@ -11,13 +11,16 @@ pip install -r requirements.txt
 Copy-Item .streamlit\secrets.toml.example .streamlit\secrets.toml   # only if it does not exist
 ```
 
-Fill in the MySQL password and the Fernet key in `.streamlit\secrets.toml` (not in the `.example`
-file, which is meant to be shared), then:
+In `.streamlit\secrets.toml` (not in the `.example` file, which is meant to be shared), choose a
+password for the `hospital_app` account and add the Fernet key. Then:
 
 ```powershell
-python init_db.py
+python init_db.py      # asks for the MySQL root password
 streamlit run app.py
 ```
+
+`init_db.py` uses root to create the database, tables and the `hospital_app` account. The root
+password is not stored; the app connects only as `hospital_app`.
 
 Keep the Fernet key safe: data encrypted with it cannot be recovered without it.
 
@@ -63,7 +66,21 @@ Users must log in. What they see depends on their role (`PERMISSIONS` in `auth.p
 Editing is done by patient ID without showing the stored values, and clears that record's masks until
 an admin anonymizes again. Refreshing the browser logs you out.
 
-Check logins and role restrictions (read-only) with `python test_rbac.py`.
+## Audit log and integrity
+
+Logged actions: `login`, `login_failed`, `logout`, `view` (once per page visit), `add`, `update` and
+`anonymize`, each with user, role and time. Patient values are never written to the log. A change and
+its log row are saved in one transaction, so neither happens without the other. Admins read the log on
+the Integrity Audit Log page.
+
+| Protection | Effect |
+|---|---|
+| `hospital_app` account | Can only read users; read, add and edit patients; read and add logs |
+| Triggers on `logs` | Updates and deletes are rejected, even for root |
+| `patient_data.py` | Checks the user's role and validates input before saving |
+
+Limits: root can still drop the triggers or the table. Downloads from the table toolbar and closed
+browser tabs are not logged.
 
 ## Layout
 
@@ -87,9 +104,9 @@ Check logins and role restrictions (read-only) with `python test_rbac.py`.
   - [x] Role-based access (admin, doctor, receptionist)
   - [x] Login page
 - Integrity
-  - [ ] Activity logs
-  - [ ] Prevent unauthorized changes
-  - [ ] Integrity Audit Log (admin only)
+  - [x] Activity logs
+  - [x] Prevent unauthorized changes
+  - [x] Integrity Audit Log (admin only)
 - Availability
   - [ ] Error handling for failed logins and database errors (startup, login and patient page errors are handled; not yet complete)
   - [ ] CSV backup/export
