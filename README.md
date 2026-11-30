@@ -37,6 +37,18 @@ Patient name, contact and diagnosis are encrypted with Fernet before they are wr
 All patient reads and writes go through `patient_data.py`. Encrypted columns cannot be searched
 or sorted in SQL.
 
+The **Anonymize Data** button on the Patients page fills the masked columns, and the page shows only
+those:
+
+| Data | Masked form |
+|---|---|
+| Name | `ANON_<1000 + patient ID>` |
+| Contact | `XXX-XXX-` plus the last 4 digits; fully hidden if fewer than 7 digits |
+| Diagnosis | Category from a keyword list in `security.py`, otherwise `Other` |
+
+Masked data is pseudonymised, not anonymous, so it is still personal data under GDPR.
+After pulling schema changes, run `python init_db.py` again.
+
 ## Layout
 
 | File | Purpose |
@@ -55,7 +67,7 @@ or sorted in SQL.
 - [x] Project skeleton, database schema, default users
 - Confidentiality
   - [x] Encrypt personal data
-  - [ ] Mask names, contacts, diagnoses
+  - [x] Mask names, contacts, diagnoses
   - [ ] Role-based access (admin, doctor, receptionist)
   - [ ] Login page
 - Integrity
