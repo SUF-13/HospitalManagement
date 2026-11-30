@@ -19,6 +19,29 @@ def add_patient(name: str, contact: str, diagnosis: str) -> int:
         return cursor.lastrowid
 
 
+def update_patient(patient_id: int, name: str = "", contact: str = "", diagnosis: str = "") -> bool:
+    """Change only the non-blank fields. Return False if there is no such patient."""
+    changes = {
+        field: value.strip()
+        for field, value in zip(ENCRYPTED_FIELDS, (name, contact, diagnosis))
+        if value.strip()
+    }
+    if not changes:
+        raise ValueError("Enter at least one field to change")
+    # column names come from ENCRYPTED_FIELDS, never from user input
+    assignments = ", ".join(f"{field} = %s" for field in changes)
+    with get_connection() as conn:
+        cursor = conn.cursor()
+        # masks are cleared so they can never describe the old values
+        cursor.execute(
+            f"UPDATE patients SET {assignments}, anonymized_name = NULL, "
+            "anonymized_contact = NULL, anonymized_diagnosis = NULL WHERE patient_id = %s",
+            [*(encrypt(value) for value in changes.values()), patient_id],
+        )
+        # a new token always differs from the old one, so a matched row is always counted
+        return cursor.rowcount == 1
+
+
 def get_patients() -> list[dict]:
     """Return DECRYPTED rows. Callers must check the user's role before showing them."""
     with get_connection() as conn:

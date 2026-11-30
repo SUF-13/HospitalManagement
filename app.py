@@ -4,18 +4,20 @@ import logging
 import mysql.connector
 import streamlit as st
 
+from auth import can, current_user, logout
 from db import get_connection
 
 st.set_page_config(page_title="Hospital Management Dashboard", page_icon="🏥", layout="wide")
 
-# Every page is visible to everyone until login and RBAC are implemented.
-page = st.navigation(
-    [
-        st.Page("views/login.py", title="Login", default=True),
-        st.Page("views/patients.py", title="Patients"),
-        st.Page("views/audit_log.py", title="Integrity Audit Log"),
-    ]
-)
+# only pages registered here can be opened, including by URL
+user = current_user()
+if user is None:
+    pages = [st.Page("views/login.py", title="Login")]
+else:
+    pages = [st.Page("views/patients.py", title="Patients")]
+    if can("view_audit_log"):
+        pages.append(st.Page("views/audit_log.py", title="Integrity Audit Log"))
+page = st.navigation(pages)
 
 try:
     with get_connection():
@@ -30,6 +32,9 @@ except (mysql.connector.Error, KeyError, FileNotFoundError):
     st.stop()
 
 st.sidebar.success("Database connected")
+if user:
+    st.sidebar.write(f"Signed in as **{user['username']}** ({user['role']})")
+    st.sidebar.button("Log out", on_click=logout)
 page.run()
 
 st.divider()
