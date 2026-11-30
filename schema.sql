@@ -15,7 +15,8 @@ CREATE TABLE IF NOT EXISTS patients (
     diagnosis           TEXT NOT NULL,
     anonymized_name     VARCHAR(50),
     anonymized_contact  VARCHAR(20),
-    date_added          DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+    anonymized_diagnosis VARCHAR(50),
+    date_added         DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
 -- user_id and role are NULL when there is no known user, e.g. a failed login

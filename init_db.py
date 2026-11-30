@@ -36,6 +36,17 @@ def main():
         for statement in schema.split(";"):
             if statement.strip():
                 cursor.execute(statement)
+        # tables created before masking was added lack this column
+        cursor.execute(
+            "SELECT 1 FROM information_schema.columns WHERE table_schema = %s "
+            "AND table_name = 'patients' AND column_name = 'anonymized_diagnosis'",
+            (database,),
+        )
+        if not cursor.fetchall():
+            cursor.execute(
+                "ALTER TABLE patients ADD COLUMN anonymized_diagnosis VARCHAR(50) "
+                "AFTER anonymized_contact"
+            )
         # IGNORE keeps existing users (and their passwords) untouched
         cursor.executemany(
             "INSERT IGNORE INTO users (username, password, role) VALUES (%s, %s, %s)",
